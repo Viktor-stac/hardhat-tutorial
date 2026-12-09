@@ -1,120 +1,94 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
+import { ethers } from 'ethers'
+
+const provider = new ethers.providers.Web3Provider(window.ethereum)
+
+const ABI = [
+  // ERC20 Standart Read-Only Functions
+  "function balanceOf(address owner) view returns (uint256)",
+  "function decimals() view returns (uint8)",
+  "function symbol() view returns (string)",
+
+  // Authenticated Functions
+  "function transfer(address to, uint amount) returns (bool)",
+
+  // Events
+  "event Transfer(address indexed from, address indexed to, uint amount)"
+]
+
+// This can be an address or an ENS name
+const CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3"
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [account, setAccount] = useState('')
+  const [tokens, setTokens] = useState('no')
+  const [signer, setSigner] = useState(null)
+  const [contract, setContract] = useState(null)
+
+  async function updateAccount() {
+    const accounts = await provider.send('eth_requestAccounts', [])
+    console.log("Available accounts: ", accounts)
+    const account = accounts[0]
+    setAccount(account)
+
+    const signer = provider.getSigner()
+    setSigner(signer)
+    console.log("Signer: ", signer)
+
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer)
+    console.log("Contract: ", contract)
+    setContract(contract)
+
+    if (contract) {
+      const tokens = await contract.balanceOf(account)
+      console.log("Tokens: ", tokens)
+      setTokens(tokens.toString())
+    }
+  }
+
+  async function transferToken() {
+    const address = document.getElementById("address").value
+    const amount = document.getElementById("amount").value
+    console.log("Signer: ", signer)
+    console.log("Contract: ", contract)
+
+    const trx = await contract.connect(signer).transfer(address, amount)
+    console.log("Transaction: ", trx)
+    await trx.wait()
+    updateAccount()
+  }
 
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
+      <h1>Token vending machine</h1>
+      <h3>Current account {account} has {tokens} Tokens</h3>
+
+      <button
+        onClick={(e) => {
+          e.preventDefault()
+          updateAccount()
+        }}
+      >Update Balance
+      </button>
+
+      <div>
+        <label>Send to:
+          <input type="text" id="address" />
+        </label>
+
+        <label>Amount:
+          <input type="text" id="amount" />
+        </label>
+
         <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+          onClick={(e) => {
+            e.preventDefault()
+            transferToken()
+          }}
+        > Transfer
         </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+      </div>
     </>
   )
 }
